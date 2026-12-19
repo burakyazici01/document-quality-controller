@@ -50,6 +50,28 @@ Etiketler fotoğrafa bakılarak, modelin sonucu görülmeden verildi. Modeller s
 
 Ayrıntılı grafikler ve tablolar `results/` klasöründe. Gerçek test fotoğrafları kişisel bilgi içerdiği için depoya konmamıştır; yalnızca toplu sonuçlar paylaşılmıştır.
 
+## Görsel örnekler
+
+Aşağıdaki görseller SROIE fişlerinden yapay olarak üretilmiştir (kişisel veri içermez). Notebook'lar çıktılarıyla birlikte kayıtlıdır.
+
+**v1: beyaz tarama üzerinde bozulmalar** (odak, hareket, karartma, parlama; ağır sürüm)
+
+| Orijinal | Odak dışı | Hareket | Karartma | Parlama |
+|---|---|---|---|---|
+| ![](docs/gorseller/a_orijinal.jpg) | ![](docs/gorseller/a_odak.jpg) | ![](docs/gorseller/a_hareket.jpg) | ![](docs/gorseller/a_karartma.jpg) | ![](docs/gorseller/a_parlama.jpg) |
+
+**v2: gerçekçi sahne** (zemin, eğiklik, kırışıklık, gerçekçi parlama)
+
+| Zemin | Eğiklik | Kırışıklık | Parlama |
+|---|---|---|---|
+| ![](docs/gorseller/b_sahne.jpg) | ![](docs/gorseller/b_egik.jpg) | ![](docs/gorseller/b_kirisik.jpg) | ![](docs/gorseller/b_parlama.jpg) |
+
+![v2 bozulma örnekleri](docs/gorseller/bozulma_v2.png)
+
+Özellik x bozulma ayırma gücü (AUC):
+
+![AUC](docs/gorseller/auc.png)
+
 ## Sınırlılıklar
 
 - Bozulmalar yapaydır. Gerçek fotoğrafta bileşik bozulmalar, kağıt dokusu ve ışık farkı vardır; özellikle eğik ve kırışık fişler modellerce yakalanamıyor.
@@ -94,6 +116,7 @@ Gerçek testi çalıştırmak için kendi fotoğraflarınızı `data/real/` içi
 data/        (depoda yok) raw (SROIE), clean (250), degraded (v1), degraded_v2, real (kendi telefon fotoğraflarınız), real_kirpik
 src/         degrade.py, gercekci.py, features.py, kirp.py, rules.py, uret.py, uret2.py, gercek_test.py, arayuz.py ...
 notebooks/   01 ilk ölçütler, 02 bozulma, 03 EDA, 04 kural, 05 model (v1), 06 model v2
+docs/        README görselleri
 results/     grafikler, tablolar, kaydedilmiş modeller (v1 ve _v2)
 ```
 
