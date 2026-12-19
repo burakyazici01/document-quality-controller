@@ -1,0 +1,4 @@
+,dogruluk,kesinlik,duyarlilik,f1
+Kural tabanlı,0.87,0.91,0.786,0.843
+Logistic Regression,0.804,0.859,0.668,0.751
+Random Forest,0.94,0.932,0.933,0.933

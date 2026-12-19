@@ -1,0 +1,10 @@
+bozulma,siddet,Kural tabanlı,Logistic Regression,Random Forest
+hareket,agir,0.96,0.676,0.96
+hareket,hafif,0.828,0.824,0.944
+karartma,agir,0.988,1.0,1.0
+karartma,hafif,0.88,0.948,1.0
+odak,agir,1.0,0.996,1.0
+odak,hafif,0.888,0.848,0.964
+parlama,agir,0.684,0.56,0.952
+parlama,hafif,0.936,0.98,0.948
+yok,yok,0.944,0.984,0.956

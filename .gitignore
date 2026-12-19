@@ -1,0 +1,11 @@
+data/
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# yerel/kişisel
+data/
+*.zip
+rapor/
+ornek_goruntuler/
