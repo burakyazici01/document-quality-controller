@@ -1,6 +1,6 @@
 # Belge Görüntülerinde Kalite Kontrolü
 
-Bir belge fotoğrafına **"kabul"** ya da **"yeniden çek"** diyen ve gerekçesini söyleyen bir Python projesi (MAT 416 dönem projesi). Dijital başvurularda okunamaz bir belgenin sisteme girmesini, çekim anında yakalamayı hedefler.
+Bir belge fotoğrafına **"kabul"** ya da **"yeniden çek"** diyen ve gerekçesini söyleyen bir Python projesi (MTH416 dönem projesi). Dijital başvurularda okunamaz bir belgenin sisteme girmesini, çekim anında yakalamayı hedefler.
 
 Üç yöntem karşılaştırılır: kural tabanlı eşikler (baseline), Logistic Regression ve Random Forest. Yöntemler yapay olarak bozulmuş fiş görüntüleriyle geliştirilir, **gerçek telefon fotoğraflarında** sadece test edilir. Fotoğraf yükleyip sonucu gösteren bir masaüstü arayüzü de vardır.
 
