@@ -1,17 +1,17 @@
-"""data/clean'deki her fişten 4 bozulma x 2 şiddet üret, labels.csv yaz.
+"""Generate 4 degradations x 2 severities from each receipt in data/clean, write labels.csv.
 
-Çalıştırma (proje kökünden): python -m src.uret
+Run (from the project root): python -m src.uret
 
-Çıktı:
-  data/degraded/<belge_id>__<bozulma>_<siddet>.jpg   (orijinal: __yok_yok)
+Output:
+  data/degraded/<belge_id>__<bozulma>_<siddet>.jpg   (original: __yok_yok)
   results/labels.csv  (belge_id, bozulma, siddet, etiket, dosya)
 
-Kurallar:
-  - Her görüntü önce 1000 px genişliğe getirilir (projenin sabit genişlik kuralı).
-  - Orijinal de aynı yoldan geçer (yeniden boyut + JPEG), böylece "temiz" ile
-    "bozuk" arasındaki fark sadece bozulmadır, JPEG sıkıştırması değil.
-  - Etiket: orijinal ve hafif -> kabul, ağır -> yeniden çek (okunabilirlik ölçütü).
-  - Rastgelelik (parlama konumu, hareket açısı) sabit tohumla tekrarlanabilir.
+Rules:
+  - Every image is first resized to 1000 px width (the project's fixed-width rule).
+  - The original goes through the same path (resize + JPEG), so the difference between
+    "clean" and "degraded" is only the degradation, not JPEG compression.
+  - Label: original and mild -> accept, severe -> retake (readability criterion).
+  - Randomness (glare position, motion angle) is reproducible with a fixed seed.
 """
 from pathlib import Path
 
@@ -43,15 +43,15 @@ def main():
     temiz = sorted((KOK / "data/clean").glob("*.jpg"))
     cikis = KOK / "data/degraded"
     cikis.mkdir(parents=True, exist_ok=True)
-    for eski in cikis.glob("*.jpg"):  # önceki çalıştırmayı temizle
+    for eski in cikis.glob("*.jpg"):  # clear the previous run
         eski.unlink()
-    print(f"{len(temiz)} temiz görüntü işlenecek")
+    print(f"{len(temiz)} clean images to process")
 
     kayitlar = []
     for i, yol in enumerate(temiz, 1):
         img = cv2.imread(str(yol))
         if img is None:
-            raise ValueError(f"Görüntü okunamadı: {yol}")
+            raise ValueError(f"Could not read image: {yol}")
         img = cv2.resize(img, None, fx=HEDEF_GENISLIK / img.shape[1],
                          fy=HEDEF_GENISLIK / img.shape[1])
         belge_id = yol.stem
@@ -75,7 +75,7 @@ def main():
     df = pd.DataFrame(kayitlar)
     (KOK / "results").mkdir(exist_ok=True)
     df.to_csv(KOK / "results/labels.csv", index=False)
-    print(f"{len(df)} görüntü yazıldı -> {cikis}")
+    print(f"{len(df)} images written -> {cikis}")
     print(df["etiket"].value_counts().to_string())
     print(df.groupby(["bozulma", "siddet"]).size().to_string())
 

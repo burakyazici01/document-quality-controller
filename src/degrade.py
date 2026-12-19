@@ -1,28 +1,27 @@
-"""Yapay bozulmalar: odak, hareket, karartma, parlama.
+"""Synthetic degradations: defocus, motion blur, darkening, glare.
 
-Her fonksiyon (img, siddet) alır, yeni bir görüntü döndürür. siddet "hafif"
-veya "agir" olur. Parametreler başlangıç değeridir; gözle kontrol edip
-05 notebook'unda ayarlanacak. Etiket kuralı: orijinal ve hafif -> kabul,
-ağır -> yeniden çek.
+Each function takes (img, siddet) and returns a new image. siddet is "hafif"
+(mild) or "agir" (severe). Parameters are initial values, checked by eye.
+Label rule: original and mild -> accept, severe -> retake.
 """
 import cv2
 import numpy as np
 
 SIDDETLER = ("hafif", "agir")
 
-# Hafif / ağır parametreleri (gözle seçilince burada güncellenir).
-ODAK_CEKIRDEK = {"hafif": 5, "agir": 45}        # tek sayı olmalı (21 ağırda hâlâ okunuyordu)
+# Mild / severe parameters (updated here once chosen by eye).
+ODAK_CEKIRDEK = {"hafif": 5, "agir": 45}        # must be odd (21 was still readable when severe)
 HAREKET_UZUNLUK = {"hafif": 7, "agir": 31}
 KARARTMA_ALPHA = {"hafif": 0.7, "agir": 0.25}
-PARLAMA = {  # elips yarıçapı (görüntü genişliğine oranı), opaklık
+PARLAMA = {  # ellipse radius (fraction of image width), opacity
     "hafif": {"boy": 0.15, "opaklik": 0.5},
-    "agir": {"boy": 0.45, "opaklik": 1.0},  # 0.30/0.9 yazıyı hâlâ okutuyordu
+    "agir": {"boy": 0.45, "opaklik": 1.0},  # 0.30/0.9 still left the text readable
 }
 
 
 def _kontrol(siddet):
     if siddet not in SIDDETLER:
-        raise ValueError(f"siddet {SIDDETLER} içinden olmalı: {siddet!r}")
+        raise ValueError(f"siddet must be one of {SIDDETLER}: {siddet!r}")
 
 
 def odak_bulaniklik(img, siddet):
@@ -32,7 +31,7 @@ def odak_bulaniklik(img, siddet):
 
 
 def hareket_bulaniklik(img, siddet, aci=0):
-    """Yatay (aci=0) hareket bulanıklığı; aci derece cinsinden döndürür."""
+    """Horizontal (aci=0) motion blur; aci rotates the kernel, in degrees."""
     _kontrol(siddet)
     n = HAREKET_UZUNLUK[siddet]
     cekirdek = np.zeros((n, n), np.float32)
@@ -40,7 +39,7 @@ def hareket_bulaniklik(img, siddet, aci=0):
     if aci:
         m = cv2.getRotationMatrix2D((n / 2 - 0.5, n / 2 - 0.5), aci, 1.0)
         cekirdek = cv2.warpAffine(cekirdek, m, (n, n))
-    cekirdek /= cekirdek.sum()  # toplam 1: parlaklık değişmesin
+    cekirdek /= cekirdek.sum()  # sums to 1: brightness unchanged
     return cv2.filter2D(img, -1, cekirdek)
 
 
@@ -50,9 +49,9 @@ def karartma(img, siddet):
 
 
 def parlama(img, siddet, merkez=None, rng=None):
-    """Beyaz bulanık elips ekler (lamba yansıması).
+    """Adds a blurred white ellipse (lamp reflection).
 
-    merkez (x, y) oran olarak verilmezse rng ile rastgele seçilir.
+    If merkez (x, y, as fractions) is not given, it is drawn at random with rng.
     """
     _kontrol(siddet)
     p = PARLAMA[siddet]

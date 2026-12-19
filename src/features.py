@@ -1,17 +1,17 @@
-"""Görüntü kalite ölçüleri: netlik, parlaklik, kontrast."""
+"""Image quality measures: sharpness (netlik), brightness (parlaklik), contrast (kontrast)."""
 import cv2
 import numpy as np
 
-HEDEF_GENISLIK = 1000  # Her ölçümden önce aynı genişliğe getirilir.
-KIRPIK_GENISLIK = 600  # Kırpılan fiş bu genişliğe getirilir.
-KENAR_PAYI = 0.02      # Kenardaki çizgi/bant artefaktlarını yok saymak için.
+HEDEF_GENISLIK = 1000  # Resized to this width before every measurement.
+KIRPIK_GENISLIK = 600  # The cropped receipt is resized to this width.
+KENAR_PAYI = 0.02      # Ignore line/band artefacts at the borders.
 
 
 def icerik_kutusu(gri):
-    """Fişin yazı içeren bölgesinin (x, y, w, h) kutusunu döndürür.
+    """Returns the (x, y, w, h) box of the text-bearing region of the receipt.
 
-    Koyu pikselleri (mürekkep) bulur, birleştirir ve en büyük bölgeyi alır.
-    Bulamazsa tüm görüntüyü döndürür.
+    Finds dark pixels (ink), merges them and takes the largest region.
+    Returns the whole image if nothing is found.
     """
     h, w = gri.shape
     mx, my = int(w * KENAR_PAYI), int(h * KENAR_PAYI)
@@ -27,23 +27,23 @@ def icerik_kutusu(gri):
                                     cv2.CHAIN_APPROX_SIMPLE)
     if not konturlar:
         return 0, 0, w, h
-    # Büyük bölgenin yanında kalan anlamlı bölgeleri de kutuya kat
-    # (başlık/logo gibi parçalar fişten kopuk görünebilir).
+    # Also include meaningful regions next to the largest one
+    # (header/logo parts can look detached from the receipt).
     en_buyuk = max(cv2.contourArea(c) for c in konturlar)
     parcalar = [c for c in konturlar if cv2.contourArea(c) >= 0.05 * en_buyuk]
     return cv2.boundingRect(np.vstack(parcalar))
 
 
 def ara_ton_orani(yol):
-    """Mürekkep pikselleri arasında gri ara tonların payı (0-1).
+    """Share of gray mid-tones among ink pixels (0-1).
 
-    Siyah-beyaza eşiklenmiş (binarize) taramalarda ~0 çıkar; bunlarda
-    Laplacian netliği kenar sertliğinden dolayı sahte yüksek olur.
-    Orijinal çözünürlükte hesaplanır (yeniden boyutlama ara ton üretir).
+    ~0 for scans thresholded to pure black and white (binarized); for those,
+    Laplacian sharpness is falsely high because of hard edges.
+    Computed at the original resolution (resizing creates mid-tones).
     """
     g = cv2.imread(str(yol), cv2.IMREAD_GRAYSCALE)
     if g is None:
-        raise ValueError(f"Görüntü okunamadı: {yol}")
+        raise ValueError(f"Could not read image: {yol}")
     murekkep = g < 200
     if not murekkep.any():
         return 0.0
@@ -51,18 +51,18 @@ def ara_ton_orani(yol):
 
 
 def goruntu_oku(yol):
-    """BGR görüntü okur. Türkçe karakterli yollarda da çalışır (cv2.imread çalışmaz)."""
+    """Reads a BGR image. Also works with non-ASCII paths (cv2.imread does not)."""
     try:
         img = cv2.imdecode(np.fromfile(str(yol), dtype=np.uint8), cv2.IMREAD_COLOR)
     except OSError:
         img = None
     if img is None:
-        raise ValueError(f"Görüntü okunamadı: {yol}")
+        raise ValueError(f"Could not read image: {yol}")
     return img
 
 
 def _gri_hazirla(yol, hedef_genislik, kirp):
-    """Yol veya BGR dizi alır; sabit genişliğe getirir, (isteğe bağlı) kırpar, gri döndürür."""
+    """Takes a path or BGR array; resizes to a fixed width, (optionally) crops, returns grayscale."""
     img = yol if isinstance(yol, np.ndarray) else goruntu_oku(yol)
 
     oran = hedef_genislik / img.shape[1]
@@ -72,20 +72,20 @@ def _gri_hazirla(yol, hedef_genislik, kirp):
     if kirp:
         x, y, w, h = icerik_kutusu(gri)
         gri = gri[y:y + h, x:x + w]
-        # Fişin kendisini sabit genişliğe getir: skor fişin tuvaldeki
-        # boyutuna değil, yazının fişe göre netliğine bağlı olsun.
+        # Resize the receipt itself to a fixed width: the score should depend
+        # on text sharpness relative to the receipt, not its size on the canvas.
         k = KIRPIK_GENISLIK / gri.shape[1]
         gri = cv2.resize(gri, None, fx=k, fy=k)
     return gri
 
 
 def olcutleri_hesapla(yol, hedef_genislik=HEDEF_GENISLIK, kirp=True):
-    """Dosya yolundan (netlik, parlaklik, kontrast) döndürür.
+    """Returns (netlik, parlaklik, kontrast) from a file path.
 
-    Görüntü önce sabit genişliğe getirilir (en-boy oranı korunur), çünkü
-    netlik çözünürlüğe bağlıdır. kirp=True ise ölçüm sadece fişin yazı
-    bölgesinde yapılır; boş arka plan skoru bozmaz.
-    Okunamayan dosyada ValueError atar.
+    The image is first resized to a fixed width (aspect ratio kept), since
+    sharpness depends on resolution. With kirp=True the measurement is made only
+    on the text region of the receipt; empty background does not distort the score.
+    Raises ValueError on unreadable files.
     """
     gri = _gri_hazirla(yol, hedef_genislik, kirp)
     netlik = cv2.Laplacian(gri, cv2.CV_64F).var()
@@ -96,15 +96,15 @@ def olcutleri_hesapla(yol, hedef_genislik=HEDEF_GENISLIK, kirp=True):
 
 OZELLIK_ADLARI = ["netlik", "parlaklik", "kontrast",
                   "asiri_parlak", "asiri_karanlik", "kenar_yogunlugu",
-                  # Plan dışı 3 ek özellik: parlama yerel bir bozulma, genel
-                  # ortalamalar onu seyreltiyor (bkz. notlar.md, Hafta 2).
+                  # 3 extra features beyond the original plan: glare is a local
+                  # degradation and global averages dilute it.
                   "parlak_blok_max", "murekkep_min_oran", "murekkep_bos_hucre"]
 
-KARANLIK_ESIGI = 80   # 20 idi; karartma ağırda zemin ~45'e iniyor, 20'yi yakalamıyordu
+KARANLIK_ESIGI = 80   # was 20; with severe darkening the background drops to ~45 and 20 missed it
 PARLAK_ESIGI = 245
-BLOK_BOYUTU = 40      # parlak_blok_max için (kırpık 600 px genişlikte)
-MUREKKEP_ESIGI = 150  # bu değerin altındaki pikseller "mürekkep" sayılır
-IZGARA = (8, 3)       # mürekkep yoğunluğu için (satır, sütun) hücre sayısı
+BLOK_BOYUTU = 40      # for parlak_blok_max (at 600 px cropped width)
+MUREKKEP_ESIGI = 150  # pixels below this value count as "ink"
+IZGARA = (8, 3)       # (rows, cols) cell count for ink density
 
 
 def _blok_ortalamalari(gri, b):
@@ -115,7 +115,7 @@ def _blok_ortalamalari(gri, b):
 
 
 def _murekkep_hucreleri(gri):
-    """Mürekkep piksel oranının (satır x sütun) hücre haritası."""
+    """Cell map (rows x cols) of the ink pixel ratio."""
     murekkep = (gri < MUREKKEP_ESIGI).astype(np.float32)
     gy, gx = IZGARA
     h, w = murekkep.shape
@@ -124,14 +124,14 @@ def _murekkep_hucreleri(gri):
 
 
 def ozellikleri_hesapla(yol, hedef_genislik=HEDEF_GENISLIK, kirp=True):
-    """Dosya yolundan özellikleri sözlük olarak döndürür (OZELLIK_ADLARI).
+    """Returns the features as a dict from a file path (OZELLIK_ADLARI).
 
-    İlk 6 özellik planın özellikleridir. Son 3'ü parlamayı yakalamak için:
-      parlak_blok_max    : en parlak 40x40 bloğun ortalaması (yerel parlama).
-      murekkep_min_oran  : mürekkep yoğunluğu en düşük hücre / ortalama hücre.
-      murekkep_bos_hucre : mürekkebi ortalamanın %20'sinden az hücrelerin oranı.
-    Parlama yazıyı yerel olarak siler; tüm görüntünün ortalamaları bunu görmez,
-    hücre bazlı ölçüler görür.
+    The first 6 are the planned features. The last 3 are meant to catch glare:
+      parlak_blok_max    : mean of the brightest 40x40 block (local glare).
+      murekkep_min_oran  : lowest-ink-density cell / mean cell.
+      murekkep_bos_hucre : share of cells with less than 20% of the mean ink.
+    Glare erases text locally; whole-image averages miss it,
+    cell-based measures catch it.
     """
     gri = _gri_hazirla(yol, hedef_genislik, kirp)
     kenar = cv2.Canny(gri, 100, 200)
