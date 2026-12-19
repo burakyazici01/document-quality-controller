@@ -1,8 +1,8 @@
-"""Fotoğraf yükleyip kalite kontrolü sonucunu gösteren basit masaüstü arayüzü.
+"""Simple desktop GUI: load photos and show the quality-control decision.
 
-Çalıştırma (proje kökünden): python -m src.arayuz
-Fotoğraf seç -> (isteğe bağlı) belge otomatik kırpılır -> üç yöntemin kararı gösterilir.
-Modeller results/ içinden yüklenir (05_model.ipynb üretir).
+Run (from the project root): python -m src.arayuz
+Pick a photo -> (optionally) the document is auto-cropped -> the three methods' decisions are shown.
+Models are loaded from results/ (produced by 05_model.ipynb).
 """
 import tkinter as tk
 from pathlib import Path
@@ -19,11 +19,11 @@ from src.kirp import fis_kutusu
 from src.rules import KuralTabanli
 
 KOK = Path(__file__).resolve().parent.parent
-YONTEMLER = ("Kural tabanlı", "Logistic Regression", "Random Forest")
+YONTEMLER = ("Rule-based", "Logistic Regression", "Random Forest")
 
 
 class Motor:
-    """Arayüzden bağımsız analiz mantığı (test edilebilir)."""
+    """Analysis logic independent of the GUI (testable)."""
 
     def __init__(self):
         self.modeller = {}
@@ -46,7 +46,7 @@ class Motor:
         X = pd.DataFrame([ozellikleri_hesapla(kullan)])[OZELLIK_ADLARI]
         karar, nedenler = self.kural.gerekce(X.iloc[0])
         sonuc = {
-            "Kural tabanlı": (karar == "yeniden_cek", None, nedenler),
+            "Rule-based": (karar == "yeniden_cek", None, nedenler),
             "Logistic Regression": (bool(self.lr.predict(X)[0]),
                                     float(self.lr.predict_proba(X)[0, 1]), []),
             "Random Forest": (bool(self.rf.predict(X)[0]),
@@ -59,7 +59,7 @@ class Motor:
 class Uygulama(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Belge Kalite Kontrolü")
+        self.title("Document Quality Control")
         self.geometry("1150x760")
         self.motor = Motor()
         self.dosyalar, self.sonuclar = [], {}
@@ -67,17 +67,17 @@ class Uygulama(tk.Tk):
 
         ust = ttk.Frame(self, padding=8)
         ust.pack(fill="x")
-        ttk.Button(ust, text="Fotoğraf seç…", command=self.sec).pack(side="left")
+        ttk.Button(ust, text="Select photo…", command=self.sec).pack(side="left")
         self.kirp = tk.BooleanVar(value=True)
-        ttk.Checkbutton(ust, text="Belgeyi otomatik kırp (arka planı at)",
+        ttk.Checkbutton(ust, text="Auto-crop document (discard background)",
                         variable=self.kirp, command=self.yenile).pack(side="left", padx=12)
-        ttk.Label(ust, text="Model sürümü:").pack(side="left", padx=(12, 4))
+        ttk.Label(ust, text="Model version:").pack(side="left", padx=(12, 4))
         self.surum = tk.StringVar(value="v1")
         kutu = ttk.Combobox(ust, textvariable=self.surum, values=("v1", "v2"),
                             width=4, state="readonly")
         kutu.pack(side="left")
         kutu.bind("<<ComboboxSelected>>", lambda e: self.yenile())
-        ttk.Label(ust, text="v1: basit bozulma | v2: gerçekçi sahne (kırpma açık olmalı)",
+        ttk.Label(ust, text="v1: simple degradations | v2: realistic scene (cropping must be on)",
                   foreground="#555").pack(side="left", padx=8)
 
         orta = ttk.Frame(self, padding=(8, 0))
@@ -100,13 +100,13 @@ class Uygulama(tk.Tk):
         self.ozet = tk.Label(sag, text="", anchor="nw", justify="left",
                              font=("Consolas", 9), wraplength=310)
         self.ozet.pack(fill="x", pady=8)
-        self.durum = tk.Label(self, text="Başlamak için fotoğraf seçin.", anchor="w")
+        self.durum = tk.Label(self, text="Select a photo to start.", anchor="w")
         self.durum.pack(fill="x", padx=8, pady=4)
 
     def sec(self):
         yollar = filedialog.askopenfilenames(
-            title="Fiş fotoğrafı seç",
-            filetypes=[("Görüntü", "*.jpg *.jpeg *.png *.bmp"), ("Tümü", "*.*")])
+            title="Select receipt photo",
+            filetypes=[("Image", "*.jpg *.jpeg *.png *.bmp"), ("All", "*.*")])
         if not yollar:
             return
         self.dosyalar = list(yollar)
@@ -127,17 +127,17 @@ class Uygulama(tk.Tk):
         if not sec:
             return
         yol = self.dosyalar[sec[0]]
-        self.durum.config(text=f"Analiz ediliyor: {Path(yol).name} …")
+        self.durum.config(text=f"Analysing: {Path(yol).name} …")
         self.update_idletasks()
         try:
             if yol not in self.sonuclar:
                 self.sonuclar[yol] = self.motor.analiz(yol, self.kirp.get(), self.surum.get())
         except Exception as e:  # noqa: BLE001
-            messagebox.showerror("Hata", f"{Path(yol).name}\n{e}")
-            self.durum.config(text="Hata.")
+            messagebox.showerror("Error", f"{Path(yol).name}\n{e}")
+            self.durum.config(text="Error.")
             return
         s = self.sonuclar[yol]
-        uyari = ("  |  UYARI: v2 kırpılmış görüntülerle eğitildi, kırpma kapalıyken güvenilmez"
+        uyari = ("  |  WARNING: v2 was trained on cropped images, unreliable with cropping off"
                  if self.surum.get() == "v2" and not self.kirp.get() else "")
 
         gor = cv2.cvtColor(s["goruntu"], cv2.COLOR_BGR2RGB)
@@ -152,16 +152,16 @@ class Uygulama(tk.Tk):
 
         for ad in YONTEMLER:
             cek, p, nedenler = s["sonuc"][ad]
-            metin = f"{ad}\n{'YENİDEN ÇEK' if cek else 'KABUL'}"
+            metin = f"{ad}\n{'RETAKE' if cek else 'ACCEPT'}"
             if p is not None:
-                metin += f"   (yeniden çek olasılığı {p:.2f})"
+                metin += f"   (retake probability {p:.2f})"
             if nedenler:
                 metin += "\n" + "\n".join(nedenler)
             self.kartlar[ad].config(text=metin, bg="#f5b7b1" if cek else "#abebc6")
         o = s["ozellikler"]
-        self.ozet.config(text="Özellikler:\n" + "\n".join(
+        self.ozet.config(text="Features:\n" + "\n".join(
             f"{k:20}{v:10.3f}" for k, v in o.items()))
-        self.durum.config(text=(f"{Path(yol).name}  |  yeşil çerçeve: bulunan belge"
+        self.durum.config(text=(f"{Path(yol).name}  |  green frame: detected document"
                                 if s["kutu"] is not None else Path(yol).name) + uyari)
 
 

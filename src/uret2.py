@@ -1,11 +1,11 @@
-"""v2 veri üretimi: gerçekçi sahne + 6 bozulma türü, belge algılama ile kırpma, özellikler.
+"""v2 data generation: realistic scene + 6 degradation types, document-detection crop, features.
 
-Çalıştırma (proje kökünden):  python -m src.uret2 [belge_sayisi]
-  data/clean (250 fiş) -> data/degraded_v2/*.jpg  +  results/features_v2.csv
+Run (from the project root):  python -m src.uret2 [number_of_documents]
+  data/clean (250 receipts) -> data/degraded_v2/*.jpg  +  results/features_v2.csv
 
-Her belge için: 1 orijinal + 6 tür x 2 şiddet = 13 görüntü (250 x 13 = 3250).
-Sıra, dağıtımdaki işlem hattıyla aynı: sahne -> bozulma -> belge algılama + kırpma
-(src/kirp.py) -> özellikler (src/features.py). v1 dosyalarına dokunmaz.
+Per document: 1 original + 6 types x 2 severities = 13 images (250 x 13 = 3250).
+The order matches the deployment pipeline: scene -> degradation -> document detection + crop
+(src/kirp.py) -> features (src/features.py). Leaves the v1 files untouched.
 """
 import sys
 from pathlib import Path
@@ -33,7 +33,7 @@ def etiket_ver(siddet):
 
 
 def fotoyu_kirp(foto):
-    """Dağıtımdaki belge algılama adımı; bulunamazsa tüm fotoğraf. (kırpık, bulundu_mu)"""
+    """The document-detection step used in deployment; whole photo if not found. (cropped, found)"""
     kutu, oran = fis_kutusu(foto)
     if kutu is not None and MIN_ALAN <= oran <= MAX_ALAN:
         x, y, w, h = kutu
@@ -42,7 +42,7 @@ def fotoyu_kirp(foto):
 
 
 def varyant(fis, bg, tur, siddet, tohum):
-    """Tek bir (tür, şiddet) için bozulmuş fotoğraf üretir."""
+    """Produces a degraded photo for a single (type, severity)."""
     rng = np.random.default_rng(tohum)
     egik = siddet if tur == "egik" else None
     kirisik = siddet if tur == "kirisik" else None
@@ -97,15 +97,15 @@ def main(n=None):
     temiz = sorted((KOK / "data/clean").glob("*.jpg"))
     if n:
         temiz = temiz[:n]
-    print(f"{len(temiz)} belge x 13 = {len(temiz) * 13} görüntü üretilecek")
+    print(f"{len(temiz)} documents x 13 = {len(temiz) * 13} images will be generated")
     sonuc = Parallel(n_jobs=-2, verbose=5)(
         delayed(isle_belge)(y, i) for i, y in enumerate(temiz))
     df = pd.DataFrame([k for belge in sonuc for k in belge])
     assert df[OZELLIK_ADLARI].notna().all().all()
     df.to_csv(KOK / "results/features_v2.csv", index=False)
-    print(f"results/features_v2.csv yazıldı {df.shape}")
+    print(f"results/features_v2.csv written {df.shape}")
     print(df["etiket"].value_counts().to_string())
-    print("belge bulunamayan (tüm foto kullanıldı):", int((~df['belge_bulundu']).sum()))
+    print("document not found (whole photo used):", int((~df['belge_bulundu']).sum()))
     print(df.groupby("arka_plan")["belge_bulundu"].mean().round(2).to_string())
 
 

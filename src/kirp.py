@@ -1,16 +1,16 @@
-"""Telefon fotoğraflarında fişi arka plandan ayırıp kırp (belge algılama adımı).
+"""Separate the receipt from the background in phone photos and crop it (document detection step).
 
-Çalıştırma (proje kökünden): python -m src.kirp
-  data/real/*.jpg|jpeg  ->  data/real_kirpik/ (aynı dosya adları, labels.csv kopyalanır)
-  Kontrol için results/kirp_kontrol_*.png üretilir (kırpma kutusu çizili orijinaller).
+Run (from the project root): python -m src.kirp
+  data/real/*.jpg|jpeg  ->  data/real_kirpik/ (same file names, labels.csv is copied)
+  For checking, results/kirp_kontrol_*.png is produced (originals with the crop box drawn).
 
-Yöntem (etiketi KULLANMAZ, her fotoğrafa aynı kural uygulanır):
-  1. Küçük boyuta indir, bulanıklaştır, Otsu eşiği ile parlak (kağıt) / koyu (zemin) ayır.
-  2. Küçük boşlukları kapat (yazı delikleri), en büyük parlak bölgeyi seç.
-  3. Bu bölgenin eksenlere paralel sınır kutusunu al (pay yok). Perspektif DÜZELTİLMEZ,
-     eğik fotoğraf eğik kalır; parlama/bulanıklık silinmez.
-Kutu görüntünün %8'inden küçük ya da %95'inden büyükse "şüpheli" işaretlenir ve
-kırpılmaz (tüm görüntü kullanılır); bunlar elle kontrol edilmelidir.
+Method (does NOT use the label; the same rule is applied to every photo):
+  1. Downscale, blur, split bright (paper) / dark (background) with an Otsu threshold.
+  2. Close small gaps (holes in the text), pick the largest bright region.
+  3. Take the axis-aligned bounding box of that region (no margin). Perspective is NOT
+     corrected: a skewed photo stays skewed; glare/blur is not removed.
+If the box is smaller than 8% or larger than 95% of the image it is flagged "suspicious"
+and not cropped (the whole image is used); these should be checked by hand.
 """
 import shutil
 from pathlib import Path
@@ -24,7 +24,7 @@ MIN_ALAN, MAX_ALAN = 0.08, 0.95
 
 
 def fis_kutusu(img):
-    """Orijinal çözünürlükte (x, y, w, h) ve alan oranı döndürür; bulunamazsa None."""
+    """Returns (x, y, w, h) at the original resolution and the area ratio; None if not found."""
     h0, w0 = img.shape[:2]
     k = ANALIZ_GENISLIK / w0
     kucuk = cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
@@ -66,12 +66,12 @@ def main():
             sonuc = img[y:y + h, x:x + w]
         cv2.imwrite(str(cikis / p.name), sonuc, [cv2.IMWRITE_JPEG_QUALITY, 95])
         kayit.append((p.name, img, kutu, oran, supheli))
-    print(f"{len(kayit)} fotoğraf işlendi -> {cikis}")
+    print(f"{len(kayit)} photos processed -> {cikis}")
     for ad, _, _, oran, s in kayit:
         if s:
-            print(f"  ŞÜPHELİ (kırpılmadı): {ad}  alan oranı {oran:.2f}")
+            print(f"  SUSPICIOUS (not cropped): {ad}  area ratio {oran:.2f}")
 
-    # Kontrol görselleri: orijinal + kırpma kutusu (kırmızı)
+    # Check images: original + crop box (red)
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -89,8 +89,8 @@ def main():
                 cv2.rectangle(kucuk, (x, y), (x + w, y + h),
                               (255, 0, 0) if not s else (255, 160, 0), 4)
             ax.imshow(kucuk)
-            ax.set_title(f"{ad[:-5] if ad.endswith('.jpeg') else ad[:-4]}\nalan {oran:.2f}"
-                         + (" SUPHELI" if s else ""), fontsize=8,
+            ax.set_title(f"{ad[:-5] if ad.endswith('.jpeg') else ad[:-4]}\narea {oran:.2f}"
+                         + (" SUSPICIOUS" if s else ""), fontsize=8,
                          color="red" if s else "black")
         plt.tight_layout()
         plt.savefig(KOK / f"results/kirp_kontrol_{parca // 25 + 1}.png", dpi=70)

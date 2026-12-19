@@ -1,15 +1,15 @@
-"""Kural tabanlı kalite kontrolü (baseline).
+"""Rule-based quality control (baseline).
 
-Kural biçimi: "ozellik < esik" veya "ozellik > esik". Bir görüntü, kurallardan
-EN AZ BİRİ tetiklenirse "yeniden çek" olur (OR). Hangi kuralın tetiklendiği
-gerekçe olarak döndürülür.
+Rule form: "ozellik < esik" or "ozellik > esik" (feature below/above threshold).
+An image is "retake" (yeniden_cek) if AT LEAST ONE rule fires (OR). The rule
+that fired is returned as the reason.
 
-Eşikler SADECE eğitim verisinden seçilir (fit). Seçim açgözlü (greedy):
-aday kurallar arasından, mevcut kural kümesine eklenince eğitim F1'ini en çok
-artıranı ekler; artış kalmayınca durur.
+Thresholds are chosen ONLY from the training data (fit). The selection is greedy:
+among candidate rules it adds the one that raises the training F1 the most when
+added to the current rule set, and stops when no gain remains.
 
-Kullanım:
-    kural = KuralTabanli().fit(X_egitim, y_egitim)   # y: 1 = yeniden çek
+Usage:
+    kural = KuralTabanli().fit(X_egitim, y_egitim)   # y: 1 = retake
     kural.predict(X_test)
     kural.gerekce(X_test.iloc[0])
 """
@@ -32,7 +32,7 @@ class KuralTabanli:
     def __init__(self, max_kural=5, min_kazanc=0.005):
         self.max_kural = max_kural
         self.min_kazanc = min_kazanc
-        self.kurallar = []  # (ozellik, yon, esik); yon "<" veya ">"
+        self.kurallar = []  # (feature, direction, threshold); direction "<" or ">"
 
     def fit(self, X, y):
         X = pd.DataFrame(X)
@@ -67,14 +67,14 @@ class KuralTabanli:
         return np.column_stack([s.to_numpy() for s in sonuc])
 
     def predict(self, X):
-        """1 = yeniden çek, 0 = kabul."""
+        """1 = retake, 0 = accept."""
         return self._tetiklenen(X).any(axis=1).astype(int)
 
     def gerekce(self, satir):
-        """Tek bir görüntü için (Series/dict) karar ve gerekçe döndürür."""
+        """Returns the decision and reasons for a single image (Series/dict)."""
         satir = pd.DataFrame([dict(satir)])
         tetik = self._tetiklenen(satir)[0]
-        nedenler = [f"{o} {yon} {e:.4g} (değer {satir[o].iloc[0]:.4g})"
+        nedenler = [f"{o} {yon} {e:.4g} (value {satir[o].iloc[0]:.4g})"
                     for (o, yon, e), t in zip(self.kurallar, tetik) if t]
         return ("yeniden_cek", nedenler) if nedenler else ("kabul", [])
 

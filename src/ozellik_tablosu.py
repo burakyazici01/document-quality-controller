@@ -1,9 +1,9 @@
-"""labels.csv'deki her görüntüden 6 özelliği hesapla, features.csv yaz.
+"""Compute the features for every image in labels.csv and write features.csv.
 
-Çalıştırma (proje kökünden): python -m src.ozellik_tablosu
+Run (from the project root): python -m src.ozellik_tablosu
 
-Girdi : results/labels.csv, data/degraded/*.jpg
-Çıktı : results/features.csv  (labels sütunları + 6 özellik)
+Input : results/labels.csv, data/degraded/*.jpg
+Output: results/features.csv  (labels columns + features)
 """
 from pathlib import Path
 
@@ -16,7 +16,7 @@ KOK = Path(__file__).resolve().parent.parent
 
 def main():
     labels = pd.read_csv(KOK / "results/labels.csv")
-    print(f"{len(labels)} görüntü işlenecek")
+    print(f"{len(labels)} images to process")
 
     satirlar = []
     for i, dosya in enumerate(labels["dosya"], 1):
@@ -26,9 +26,9 @@ def main():
 
     ozellikler = pd.DataFrame(satirlar, columns=OZELLIK_ADLARI)
     df = pd.concat([labels.reset_index(drop=True), ozellikler], axis=1)
-    assert df[OZELLIK_ADLARI].notna().all().all(), "NaN özellik var"
+    assert df[OZELLIK_ADLARI].notna().all().all(), "NaN feature present"
     df.to_csv(KOK / "results/features.csv", index=False)
-    print(f"Yazıldı: results/features.csv {df.shape}")
+    print(f"Written: results/features.csv {df.shape}")
     print(df.groupby("etiket")[OZELLIK_ADLARI].mean().round(4).T.to_string())
 
 
